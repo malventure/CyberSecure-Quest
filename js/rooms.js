@@ -1,7 +1,3 @@
-/**
- * Structured learning content and quiz bank.
- * Laravel counterpart: rooms, lessons, questions and answer_options tables / API resources.
- */
 const q=(question,options,correct,explanation)=>({question,options,correct,explanation});
 export const onboardingQuestions=[
 q("Which password is generally the strongest?",["Summer2026!","P@ssw0rd123","A long, unique passphrase","Your pet's name plus birth year"],2,"Long, unique passphrases are harder to guess and reuse less often."),

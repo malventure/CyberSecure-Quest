@@ -1,35 +1,175 @@
 /**
- * Mock HTTP service. UI calls these Promise-based methods, never localStorage directly.
- * Laravel counterpart: replace method bodies with fetch() calls to the mapped REST endpoints.
+ * API service connected to Laravel backend.
  */
-import {getState,setUser,setOnboardingScore,recordRoomAttempt} from "./state.js";
-const delay=(ms=350)=>new Promise(resolve=>setTimeout(resolve,ms));
-const demoUser={id:1,name:"Quest Agent",email:"agent@cyberquest.test",password:"Quest123!"};
-function safeUser(user){const {password,...publicUser}=user;return publicUser;}
-export const api={
-  async signup({name,email,password}){ // POST /api/register
-    await delay(); if(!name||!email||!password)throw new Error("Please complete every field.");
-    const user={id:Date.now(),name,email,password}; setUser(safeUser(user)); return {user:safeUser(user),needsOnboarding:true};
+import {
+  setUser,
+  setOnboardingScore,
+  clearSession
+} from "./state.js";
+
+const API_URL = "http://127.0.0.1:8000/api";
+const TOKEN_KEY = "csq_auth_token";
+
+const getToken = () => localStorage.getItem(TOKEN_KEY);
+
+async function request(endpoint, options = {}) {
+  const token = getToken();
+
+  const response = await fetch(`${API_URL}${endpoint}`, {
+    ...options,
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...options.headers
+    }
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(
+      data.message || "Something went wrong. Please try again."
+    );
+  }
+
+  return data;
+}
+
+export const api = {
+
+  // POST /api/register
+  async signup({ name, email, password }) {
+    const data = await request("/register", {
+      method: "POST",
+      body: JSON.stringify({
+        name,
+        email,
+        password,
+        password_confirmation: password
+      })
+    });
+
+    localStorage.setItem(TOKEN_KEY, data.token);
+    setUser(data.user);
+
+    return {
+      user: data.user,
+      needsOnboarding: true
+    };
   },
-  async login({email,password}){ // POST /api/login
-    await delay(); const saved=JSON.parse(localStorage.getItem("csq_demo_user")||"null");
-    const candidate=saved||demoUser;
-    if(email.toLowerCase()!==candidate.email.toLowerCase()||password!==candidate.password)throw new Error("Email or password is incorrect.");
-    setUser(safeUser(candidate)); return {user:safeUser(candidate)};
+
+  // POST /api/login
+  async login({ email, password }) {
+    const data = await request("/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password })
+    });
+
+    localStorage.setItem(TOKEN_KEY, data.token);
+    setUser(data.user);
+
+    return {
+      user: data.user
+    };
   },
-  async logout(){ // POST /api/logout
-    await delay(120); const {clearSession}=await import("./state.js"); clearSession(); return {ok:true};
+
+  // POST /api/logout
+  async logout() {
+    try {
+      if (getToken()) {
+        await request("/logout", {
+          method: "POST"
+        });
+      }
+    } finally {
+      localStorage.removeItem(TOKEN_KEY);
+      clearSession();
+    }
+
+    return { ok: true };
   },
-  async getUser(){ // GET /api/user
-    await delay(100); return getState().user;
+
+  // GET /api/user
+  async getUser() {
+    if (!getToken()) {
+      return null;
+    }
+
+    try {
+      const data = await request("/user");
+      setUser(data.user);
+      return data.user;
+    } catch (error) {
+      if (error.message.includes("Unauthenticated")) {
+        localStorage.removeItem(TOKEN_KEY);
+        clearSession();
+      }
+
+      throw error;
+    }
   },
-  async submitQuiz(payload){ // POST /api/scores (onboarding) or POST /api/rooms/{id}/attempts
-    await delay(450);
-    if(payload.type==="onboarding"){setOnboardingScore(payload.score,payload.answers);return {score:payload.score};}
-    return recordRoomAttempt(payload.roomId,payload.percent,payload.answers,payload.baseScore);
+
+  // GET /api/quizzes/onboarding
+  async getOnboardingQuestions() {
+    const data = await request("/quizzes/onboarding");
+    return data.questions;
   },
-  async getRoom(id){ // GET /api/rooms/{id}
-    await delay(100); const {rooms}=await import("./rooms.js"); return rooms[Number(id)]||null;
+
+
+async getProgress() {
+    return await request("/progress");
+},
+
+
+  // POST /api/scores
+  async submitOnboarding(answers) {
+    const data = await request("/scores", {
+      method: "POST",
+      body: JSON.stringify({ answers })
+    });
+
+    setOnboardingScore(data.score, answers);
+
+    return data;
+  },
+
+  // GET /api/rooms
+  async getRooms() {
+    return await request("/rooms");
+  },
+
+  // GET /api/rooms/{id}
+  async getRoom(id) {
+    return await request(`/rooms/${id}`);
+  },
+
+  // POST /api/rooms/{id}/attempts
+  async submitRoomAttempt(roomId, answers) {
+    return await request(`/rooms/${roomId}/attempts`, {
+      method: "POST",
+      body: JSON.stringify({ answers })
+    });
+  },
+
+  // Submit onboarding or room quiz
+  async submitQuiz(payload) {
+    if (payload.type === "onboarding") {
+      return await this.submitOnboarding(payload.answers);
+    }
+
+    if (payload.type === "room") {
+      return await this.submitRoomAttempt(
+        payload.roomId,
+        payload.answers
+      );
+    }
+
+    throw new Error("Unknown quiz type.");
   }
 };
-export function rememberDemoCredentials(user){localStorage.setItem("csq_demo_user",JSON.stringify(user));}
+
+// Legacy compatibility
+export function rememberDemoCredentials(user) {
+  // Credentials are managed by Laravel.
+}

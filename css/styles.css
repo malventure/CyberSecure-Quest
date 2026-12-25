@@ -823,3 +823,80 @@ hr {
   }
 }
 }
+
+/* ---------- Styles for the classes the pages use ---------- */
+/* Limit the panel's gradient overlay to a 1px border */
+.panel::before {
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+.quiz-panel, .result-panel { padding: 1.75rem; }
+
+.progress { height: 8px; background: rgba(6, 20, 13, 0.8); }
+.progress-bar { background: var(--cq-gradient-brand); }
+
+.answer-option {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.85rem 1rem;
+  text-align: left;
+  color: var(--cq-text);
+  background: rgba(6, 20, 13, 0.55);
+  border: 1px solid var(--cq-border-strong);
+  border-radius: var(--cq-radius-sm);
+  transition: all var(--cq-transition);
+}
+.answer-option:hover { border-color: var(--cq-green-400); background: rgba(61, 220, 132, 0.08); }
+.answer-option.selected {
+  border-color: var(--cq-green-400);
+  background: rgba(61, 220, 132, 0.18);
+  box-shadow: 0 0 0 1px var(--cq-green-400);
+}
+
+.answer-letter, .lesson-index {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--cq-green-400);
+  background: rgba(61, 220, 132, 0.12);
+}
+
+.lesson-card {
+  padding: 1.5rem;
+  background: var(--cq-gradient-surface);
+  border: 1px solid var(--cq-border);
+  border-radius: var(--cq-radius);
+}
+
+.result-icon { font-size: 3rem; color: var(--cq-orange-400); }
+
+.difficulty {
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid var(--cq-border-strong);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.difficulty-easy { color: var(--cq-green-400); }
+.difficulty-medium { color: var(--cq-orange-300); }
+.difficulty-hard { color: var(--cq-orange-500); }
+.difficulty-expert { color: var(--cq-danger); }
+
+.back-link { color: var(--cq-text-muted); text-decoration: none; }
+.back-link:hover { color: var(--cq-green-400); }
+
+.score-chip {
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--cq-border);
+  border-radius: 999px;
+}
